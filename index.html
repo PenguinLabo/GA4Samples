@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja" ng-app="ga4TestApp">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GA4 トラッキングテストサイト (AngularJS)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body ng-controller="MainController as vm">
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>GA4 トラッキングテストサイト</h1>
+      <span class="badge" ng-class="{on: vm.gaLoaded}">
+        {{ vm.gaLoaded ? 'GA4 読み込み済み' : 'GA4 未設定' }}
+      </span>
+    </div>
+  </header>
+
+  <section class="config-panel">
+    <div class="config-row">
+      <label>測定ID (G-XXXXXXXXXX)</label>
+      <input type="text" ng-model="vm.measurementId" placeholder="G-XXXXXXXXXX">
+      <label class="checkbox-label">
+        <input type="checkbox" ng-model="vm.debugMode"> DebugMode (GA4 DebugViewに表示)
+      </label>
+      <button ng-click="vm.saveConfig()" ng-disabled="!vm.measurementId">保存 &amp; 読み込み</button>
+      <span class="hint" ng-if="!vm.gaLoaded">※ 測定IDを入力して保存すると gtag.js が読み込まれます</span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <nav class="sidenav">
+      <button ng-click="vm.navigate('home')" ng-class="{active: vm.currentView==='home'}">ホーム</button>
+      <button ng-click="vm.navigate('products')" ng-class="{active: vm.currentView==='products'}">商品一覧</button>
+      <button ng-click="vm.navigate('cart')" ng-class="{active: vm.currentView==='cart'}">
+        カート ({{ vm.cart.length }})
+      </button>
+      <button ng-click="vm.navigate('contact')" ng-class="{active: vm.currentView==='contact'}">お問い合わせ</button>
+      <hr>
+      <button ng-click="vm.navigate('custom')" ng-class="{active: vm.currentView==='custom'}">カスタムイベント</button>
+      <button ng-click="vm.navigate('uiaction')" ng-class="{active: vm.currentView==='uiaction'}">UI操作トラッキング</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- HOME -->
+      <div ng-show="vm.currentView==='home'">
+        <h2>ホーム</h2>
+        <p>このサイトは GA4 (Google Analytics 4) のトラッキング検証用に作られた簡易 AngularJS SPA です。</p>
+        <ul>
+          <li>SPA なのでページ遷移時に手動で <code>page_view</code> イベントを送信します</li>
+          <li>商品一覧から <code>view_item</code> / <code>add_to_cart</code> / <code>begin_checkout</code> / <code>purchase</code> の一連の EC イベントを検証できます</li>
+          <li>お問い合わせフォームから <code>generate_lead</code> イベントを検証できます</li>
+          <li>右側のイベントログで dataLayer に積まれた内容をリアルタイムに確認できます</li>
+        </ul>
+        <p>GA4 のリアルタイムレポートまたは DebugView (上の DebugMode を ON) で実際の着弾を確認してください。</p>
+      </div>
+
+      <!-- PRODUCTS -->
+      <div ng-show="vm.currentView==='products'">
+        <h2>商品一覧</h2>
+        <div class="product-grid">
+          <div class="product-card" ng-repeat="p in vm.products">
+            <h3>{{ p.name }}</h3>
+            <p class="price">¥{{ p.price | number }}</p>
+            <p class="muted">{{ p.category }} / {{ p.id }}</p>
+            <button ng-click="vm.viewItem(p)">view_item を送信</button>
+            <button ng-click="vm.addToCart(p)">カートに追加 (add_to_cart)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CART -->
+      <div ng-show="vm.currentView==='cart'">
+        <h2>カート</h2>
+        <p ng-if="vm.cart.length===0">カートは空です。</p>
+        <table class="cart-table" ng-if="vm.cart.length">
+          <tr ng-repeat="p in vm.cart">
+            <td>{{ p.name }}</td>
+            <td>¥{{ p.price | number }}</td>
+          </tr>
+        </table>
+        <p ng-if="vm.cart.length"><strong>合計: ¥{{ vm.cartTotal() | number }}</strong></p>
+        <button ng-if="vm.cart.length" ng-click="vm.beginCheckout()">レジに進む (begin_checkout)</button>
+      </div>
+
+      <!-- CHECKOUT -->
+      <div ng-show="vm.currentView==='checkout'">
+        <h2>お会計</h2>
+        <p>合計金額: <strong>¥{{ vm.cartTotal() | number }}</strong></p>
+        <button ng-click="vm.purchase()">購入を確定する (purchase)</button>
+      </div>
+
+      <!-- THANK YOU -->
+      <div ng-show="vm.currentView==='thankyou'">
+        <h2>ありがとうございました</h2>
+        <p>処理が完了しました。（コンバージョンページのテスト用ビューです）</p>
+        <button ng-click="vm.navigate('home')">ホームへ戻る</button>
+      </div>
+
+      <!-- CONTACT -->
+      <div ng-show="vm.currentView==='contact'">
+        <h2>お問い合わせ</h2>
+        <form ng-submit="vm.submitContact()">
+          <div class="form-row">
+            <label>お名前</label>
+            <input type="text" ng-model="vm.contactForm.name" required>
+          </div>
+          <div class="form-row">
+            <label>メールアドレス</label>
+            <input type="email" ng-model="vm.contactForm.email" required>
+          </div>
+          <div class="form-row">
+            <label>メッセージ</label>
+            <textarea ng-model="vm.contactForm.message" rows="4"></textarea>
+          </div>
+          <button type="submit">送信 (generate_lead)</button>
+        </form>
+      </div>
+
+      <!-- CUSTOM EVENT -->
+      <div ng-show="vm.currentView==='custom'">
+        <h2>カスタムイベント送信テスト</h2>
+        <div class="form-row">
+          <label>イベント名</label>
+          <input type="text" ng-model="vm.customEventName">
+        </div>
+        <p class="muted">test_param_string / test_param_number / debug_source をパラメータとして付与して送信します。</p>
+        <button ng-click="vm.fireCustomEvent()">イベント送信</button>
+      </div>
+
+      <!-- UI ACTION TRACKING -->
+      <div ng-show="vm.currentView==='uiaction'">
+        <h2>UI操作トラッキング検証</h2>
+
+        <section class="ui-demo-block">
+          <h3>1. 汎用ボタンクリック (button_click イベントを手動送信)</h3>
+          <p class="muted">GA4はボタン押下を自動計測しないため、ボタンごとに button_click イベントをコードで送信しています。</p>
+          <button ng-click="vm.trackGenericClick('ボタンA')">ボタンA</button>
+          <button ng-click="vm.trackGenericClick('ボタンB')">ボタンB</button>
+          <button ng-click="vm.trackGenericClick('ボタンC')">ボタンC</button>
+        </section>
+
+        <section class="ui-demo-block">
+          <h3>2. 外部リンククリック (拡張計測機能により自動送信)</h3>
+          <p class="muted">下記リンクはコード追加なしで、GA4の「拡張計測機能」が有効なら自動的に click イベントが送信されます(ストリーム設定でデフォルトON)。</p>
+          <a href="https://support.google.com/analytics" target="_blank" rel="noopener">GA4ヘルプセンターを開く(外部リンク)</a>
+        </section>
+
+        <section class="ui-demo-block">
+          <h3>3. ファイルダウンロード (拡張計測機能により自動送信)</h3>
+          <p class="muted">こちらもコード追加不要。file_download イベントが自動送信されます。</p>
+          <a href="sample.txt" download>サンプルファイルをダウンロード (sample.txt)</a>
+        </section>
+      </div>
+
+    </main>
+
+    <aside class="eventlog">
+      <div class="eventlog-header">
+        <h3>イベントログ (dataLayer)</h3>
+        <button class="small" ng-click="vm.clearLog()">クリア</button>
+      </div>
+      <p class="muted" ng-if="vm.eventLog.length===0">まだイベントはありません。</p>
+      <div class="log-entry" ng-repeat="e in vm.eventLog">
+        <div class="log-time">{{ e.time }}</div>
+        <pre>{{ e.data }}</pre>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
