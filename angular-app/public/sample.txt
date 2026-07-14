@@ -1,0 +1,3 @@
+This is a sample file for testing GA4's automatic file_download event
+(part of Enhanced Measurement). No tracking code is attached to this
+link — GA4 detects the download purely from the link's file extension.
